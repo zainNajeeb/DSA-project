@@ -1,6 +1,7 @@
 
 #include <iostream>
 #include <string>
+#include <utility>
 using namespace std;
 
 struct Patient {
@@ -36,11 +37,30 @@ struct Patient {
     }
 
     void updateSeverity(int newSeverity) {
-        severity = newSeverity;
+        if (newSeverity >= 1 && newSeverity <= 5) {
+            severity = newSeverity;
+        }
+        else {
+            cout << "Invalid severity!" << endl;
+        }
     }
 
     void updateStatus(string newStatus) {
         status = newStatus;
+    }
+
+    void updateWaitingTime(int newWaitingTime) {
+        if (newWaitingTime >= 0) {
+            waitingTime = newWaitingTime;
+        }
+    }
+
+    void updateTreatmentType(string newTreatmentType) {
+        treatmentType = newTreatmentType;
+    }
+
+    bool isWaiting() {
+        return status == "Waiting";
     }
 };
 
@@ -79,6 +99,20 @@ struct PatientList {
         return &newNode->data;
     }
 
+    Patient* searchPatient(string id) {
+        Node* temp = head;
+
+        while (temp != nullptr) {
+            if (temp->data.id == id) {
+                return &temp->data;
+            }
+
+            temp = temp->next;
+        }
+
+        return nullptr;
+    }
+
     void displayPatients() {
         if (head == nullptr) {
             cout << "No patients registered!" << endl;
@@ -103,7 +137,6 @@ struct heap {
         size = 0;
     }
 
-    // Add patient
     void add(Patient* p) {
         if (size == 99) {
             cout << "No space" << endl;
@@ -131,12 +164,21 @@ struct heap {
         }
     }
 
-    
-    void remove() {
+    Patient* peek() {
+        if (size == 0) {
+            return nullptr;
+        }
+
+        return arr[1];
+    }
+
+    Patient* remove() {
         if (size == 0) {
             cout << "Heap is empty!" << endl;
-            return;
+            return nullptr;
         }
+
+        Patient* removedPatient = arr[1];
 
         arr[1] = arr[size];
         size--;
@@ -167,9 +209,10 @@ struct heap {
                 break;
             }
         }
+
+        return removedPatient;
     }
 
-    
     void updatePatientSeverity(Patient* p, int newSeverity) {
 
         if (newSeverity < 1 || newSeverity > 5) {
@@ -190,7 +233,6 @@ struct heap {
 
         p->updateSeverity(newSeverity);
 
-        
         while (index > 1) {
             int parent = index / 2;
 
@@ -206,7 +248,6 @@ struct heap {
             }
         }
 
-        
         while (index * 2 <= size) {
             int left = index * 2;
             int right = index * 2 + 1;
@@ -233,7 +274,6 @@ struct heap {
         }
     }
 
-    
     void DisplayWaitingPatients() {
         if (size == 0) {
             cout << "No patient to display" << endl;
@@ -272,8 +312,27 @@ int main() {
     h.add(ptr4);
     h.add(ptr5);
 
-    cout << "Before Severity Update:" << endl;
+    cout << "Waiting Patients:" << endl;
     h.DisplayWaitingPatients();
+
+    cout << "\nHighest Priority Patient:" << endl;
+
+    Patient* top = h.peek();
+
+    if (top != nullptr) {
+        top->DisplayPatient();
+    }
+
+    cout << "\nSearching Patient P103:" << endl;
+
+    Patient* found = list.searchPatient("P103");
+
+    if (found != nullptr) {
+        found->DisplayPatient();
+    }
+    else {
+        cout << "Patient not found!" << endl;
+    }
 
     cout << "\nUpdating Sara's Severity from 4 to 1..." << endl;
 
@@ -282,11 +341,20 @@ int main() {
     cout << "\nAfter Severity Update:" << endl;
     h.DisplayWaitingPatients();
 
-    cout << "\nAfter Removal:" << endl;
+    cout << "\nRemoving Highest Priority Patient:" << endl;
 
-    h.remove();
+    Patient* removedPatient = h.remove();
 
+    if (removedPatient != nullptr) {
+        removedPatient->updateStatus("In Treatment");
+        removedPatient->DisplayPatient();
+    }
+
+    cout << "\nRemaining Waiting Patients:" << endl;
     h.DisplayWaitingPatients();
+
+    cout << "\nAll Registered Patients:" << endl;
+    list.displayPatients();
 
     return 0;
 }
