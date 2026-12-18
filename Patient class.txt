@@ -12,6 +12,7 @@ struct Patient {
     string treatmentType;
     int waitingTime;
     string status;
+    int priorityScore;
 
     Patient(string name, string id, int arrivalTime,
             int severity, string treatmentType,
@@ -24,6 +25,18 @@ struct Patient {
         this->treatmentType = treatmentType;
         this->waitingTime = waitingTime;
         this->status = status;
+
+        calculatePriority();
+    }
+
+    void calculatePriority() {
+        int agingBonus = waitingTime / 10;
+
+        if (agingBonus > 99) {
+            agingBonus = 99;
+        }
+
+        priorityScore = (severity * 100) - agingBonus;
     }
 
     void DisplayPatient() {
@@ -33,12 +46,14 @@ struct Patient {
         cout << "Severity: " << severity << endl;
         cout << "Treatment Type: " << treatmentType << endl;
         cout << "Waiting Time: " << waitingTime << " minutes" << endl;
+        cout << "Priority Score: " << priorityScore << endl;
         cout << "Status: " << status << endl;
     }
 
     void updateSeverity(int newSeverity) {
         if (newSeverity >= 1 && newSeverity <= 5) {
             severity = newSeverity;
+            calculatePriority();
         }
         else {
             cout << "Invalid severity!" << endl;
@@ -52,6 +67,10 @@ struct Patient {
     void updateWaitingTime(int newWaitingTime) {
         if (newWaitingTime >= 0) {
             waitingTime = newWaitingTime;
+            calculatePriority();
+        }
+        else {
+            cout << "Invalid waiting time!" << endl;
         }
     }
 
@@ -81,6 +100,11 @@ struct PatientList {
     }
 
     Patient* addPatient(Patient p) {
+        if (searchPatient(p.id) != nullptr) {
+            cout << "Patient ID already exists!" << endl;
+            return nullptr;
+        }
+
         Node* newNode = new Node(p);
 
         if (head == nullptr) {
@@ -127,6 +151,16 @@ struct PatientList {
             temp = temp->next;
         }
     }
+
+    ~PatientList() {
+        Node* temp = head;
+
+        while (temp != nullptr) {
+            Node* nextNode = temp->next;
+            delete temp;
+            temp = nextNode;
+        }
+    }
 };
 
 struct heap {
@@ -137,31 +171,73 @@ struct heap {
         size = 0;
     }
 
+    bool hasHighPriority(Patient* p1, Patient* p2) {
+        if (p1->priorityScore != p2->priorityScore) {
+            return p1->priorityScore < p2->priorityScore;
+        }
+
+        return p1->arrivalTime < p2->arrivalTime;
+    }
+
+    void restoreHeap(int index) {
+
+        if (index > 1 &&
+            hasHighPriority(arr[index], arr[index / 2])) {
+
+            while (index > 1) {
+                int parent = index / 2;
+
+                if (hasHighPriority(arr[index], arr[parent])) {
+                    swap(arr[index], arr[parent]);
+                    index = parent;
+                }
+                else {
+                    break;
+                }
+            }
+        }
+        else {
+            while (index * 2 <= size) {
+                int left = index * 2;
+                int right = index * 2 + 1;
+                int smallest = index;
+
+                if (left <= size &&
+                    hasHighPriority(arr[left], arr[smallest])) {
+                    smallest = left;
+                }
+
+                if (right <= size &&
+                    hasHighPriority(arr[right], arr[smallest])) {
+                    smallest = right;
+                }
+
+                if (smallest != index) {
+                    swap(arr[index], arr[smallest]);
+                    index = smallest;
+                }
+                else {
+                    break;
+                }
+            }
+        }
+    }
+
     void add(Patient* p) {
-        if (size == 99) {
-            cout << "No space" << endl;
+        if (size >= 99) {
+            cout << "No space!" << endl;
+            return;
+        }
+
+        if (p == nullptr || !p->isWaiting()) {
+            cout << "Invalid patient!" << endl;
             return;
         }
 
         size++;
         arr[size] = p;
 
-        int index = size;
-
-        while (index > 1) {
-            int parent = index / 2;
-
-            if (arr[parent]->severity > arr[index]->severity ||
-               (arr[parent]->severity == arr[index]->severity &&
-                arr[parent]->arrivalTime > arr[index]->arrivalTime)) {
-
-                swap(arr[parent], arr[index]);
-                index = parent;
-            }
-            else {
-                break;
-            }
-        }
+        restoreHeap(size);
     }
 
     Patient* peek() {
@@ -181,42 +257,26 @@ struct heap {
         Patient* removedPatient = arr[1];
 
         arr[1] = arr[size];
+        arr[size] = nullptr;
         size--;
 
-        int index = 1;
-
-        while (index * 2 <= size) {
-            int left = index * 2;
-            int right = index * 2 + 1;
-            int smallest = left;
-
-            if (right <= size &&
-               (arr[right]->severity < arr[left]->severity ||
-               (arr[right]->severity == arr[left]->severity &&
-                arr[right]->arrivalTime < arr[left]->arrivalTime))) {
-
-                smallest = right;
-            }
-
-            if (arr[index]->severity > arr[smallest]->severity ||
-               (arr[index]->severity == arr[smallest]->severity &&
-                arr[index]->arrivalTime > arr[smallest]->arrivalTime)) {
-
-                swap(arr[index], arr[smallest]);
-                index = smallest;
-            }
-            else {
-                break;
-            }
+        if (size > 0) {
+            restoreHeap(1);
         }
 
         return removedPatient;
     }
 
-    void updatePatientSeverity(Patient* p, int newSeverity) {
+    void updatePatient(Patient* p, int newSeverity, int newWaitingTime) {
 
-        if (newSeverity < 1 || newSeverity > 5) {
+        if (newSeverity != -1 &&
+            (newSeverity < 1 || newSeverity > 5)) {
             cout << "Invalid severity!" << endl;
+            return;
+        }
+
+        if (newWaitingTime < -1) {
+            cout << "Invalid waiting time!" << endl;
             return;
         }
 
@@ -231,52 +291,22 @@ struct heap {
             return;
         }
 
-        p->updateSeverity(newSeverity);
-
-        while (index > 1) {
-            int parent = index / 2;
-
-            if (arr[parent]->severity > arr[index]->severity ||
-               (arr[parent]->severity == arr[index]->severity &&
-                arr[parent]->arrivalTime > arr[index]->arrivalTime)) {
-
-                swap(arr[parent], arr[index]);
-                index = parent;
-            }
-            else {
-                break;
-            }
+        if (newSeverity != -1) {
+            p->severity = newSeverity;
         }
 
-        while (index * 2 <= size) {
-            int left = index * 2;
-            int right = index * 2 + 1;
-            int smallest = left;
-
-            if (right <= size &&
-               (arr[right]->severity < arr[left]->severity ||
-               (arr[right]->severity == arr[left]->severity &&
-                arr[right]->arrivalTime < arr[left]->arrivalTime))) {
-
-                smallest = right;
-            }
-
-            if (arr[index]->severity > arr[smallest]->severity ||
-               (arr[index]->severity == arr[smallest]->severity &&
-                arr[index]->arrivalTime > arr[smallest]->arrivalTime)) {
-
-                swap(arr[index], arr[smallest]);
-                index = smallest;
-            }
-            else {
-                break;
-            }
+        if (newWaitingTime != -1) {
+            p->waitingTime = newWaitingTime;
         }
+
+        p->calculatePriority();
+
+        restoreHeap(index);
     }
 
     void DisplayWaitingPatients() {
         if (size == 0) {
-            cout << "No patient to display" << endl;
+            cout << "No patient to display!" << endl;
             return;
         }
 
@@ -336,9 +366,16 @@ int main() {
 
     cout << "\nUpdating Sara's Severity from 4 to 1..." << endl;
 
-    h.updatePatientSeverity(ptr3, 1);
+    h.updatePatient(ptr3, 1, -1);
 
     cout << "\nAfter Severity Update:" << endl;
+    h.DisplayWaitingPatients();
+
+    cout << "\nUpdating Ali's Waiting Time from 10 to 60..." << endl;
+
+    h.updatePatient(ptr1, -1, 60);
+
+    cout << "\nAfter Waiting Time Update:" << endl;
     h.DisplayWaitingPatients();
 
     cout << "\nRemoving Highest Priority Patient:" << endl;
@@ -355,6 +392,7 @@ int main() {
 
     cout << "\nAll Registered Patients:" << endl;
     list.displayPatients();
+    
 
     return 0;
 }
