@@ -1,0 +1,318 @@
+// Online C++ compiler (editor)
+// Write and run C++ online using this editor.
+struct Doctor {
+    int id;
+    string name;
+    string specialization;
+    string availability;
+
+    Doctor(int id, string name, string specialization,
+           string availability) {
+        this->id = id;
+        this->name = name;
+        this->specialization = specialization;
+        this->availability = availability;
+    }
+
+    void updateAvailability(string newAvailability) {
+        availability = newAvailability;
+    }
+
+    void displayDoctor() {
+        cout << "Doctor ID: " << id << endl;
+        cout << "Name: " << name << endl;
+        cout << "Specialization: " << specialization << endl;
+        cout << "Availability: " << availability << endl;
+    }
+};
+
+
+struct Room {
+    int roomID;
+    string roomType;
+    string capabilities;
+    string availability;
+
+    Room(int Id, string Type, string capability,
+         string availability) {
+        roomID = Id;
+        roomType = Type;
+        capabilities = capability;
+        this->availability = availability;
+    }
+
+    void updateRoomAvailability(string newAvailability) {
+        availability = newAvailability;
+    }
+
+    void displayRoom() {
+        cout << "Room ID: " << roomID << endl;
+        cout << "Room Type: " << roomType << endl;
+        cout << "Capabilities: " << capabilities << endl;
+        cout << "Availability: " << availability << endl;
+    }
+};
+
+
+struct Allocation {
+    Room* room;
+    Doctor* doctor;
+    Patient* patient;
+    Allocation* next;
+
+    Allocation(Room* r1, Doctor* d1, Patient* p1) {
+        room = r1;
+        doctor = d1;
+        patient = p1;
+        next = nullptr;
+    }
+};
+
+
+struct AllocationList {
+    Allocation* head;
+
+    AllocationList() {
+        head = nullptr;
+    }
+
+    void addAllocation(Room* r1, Doctor* d1, Patient* p1) {
+
+        Allocation* newNode = new Allocation(r1, d1, p1);
+
+        if (head == nullptr) {
+            head = newNode;
+            return;
+        }
+
+        Allocation* temp = head;
+
+        while (temp->next != nullptr) {
+            temp = temp->next;
+        }
+
+        temp->next = newNode;
+    }
+};
+
+
+struct ResourceManager {
+
+    Doctor* doctors[100];
+    Room* rooms[100];
+    AllocationList allocations;
+
+    ResourceManager() {
+        for (int i = 0; i < 100; i++) {
+            doctors[i] = nullptr;
+            rooms[i] = nullptr;
+        }
+    }
+
+    // Add Doctor
+    void addDoctor(Doctor d) {
+
+        int index = d.id % 100;
+
+        for (int i = 0; i < 100; i++) {
+
+            int newIndex = (index + i) % 100;
+
+            if (doctors[newIndex] != nullptr &&
+                doctors[newIndex]->id == d.id) {
+
+                cout << "Doctor already exists!" << endl;
+                return;
+            }
+
+            if (doctors[newIndex] == nullptr) {
+
+                doctors[newIndex] = new Doctor(d);
+                cout << "Doctor added successfully!" << endl;
+                return;
+            }
+        }
+
+        cout << "No vacancy for doctor!" << endl;
+    }
+
+    // Add Room
+    void addRoom(Room r) {
+
+        int index = r.roomID % 100;
+
+        for (int i = 0; i < 100; i++) {
+
+            int newIndex = (index + i) % 100;
+
+            if (rooms[newIndex] != nullptr &&
+                rooms[newIndex]->roomID == r.roomID) {
+
+                cout << "Room already exists!" << endl;
+                return;
+            }
+
+            if (rooms[newIndex] == nullptr) {
+
+                rooms[newIndex] = new Room(r);
+                cout << "Room added successfully!" << endl;
+                return;
+            }
+        }
+
+        cout << "No vacancy for room!" << endl;
+    }
+
+    // Find Doctor
+    Doctor* FindDoctor(int Did) {
+
+        int index = Did % 100;
+
+        for (int i = 0; i < 100; i++) {
+
+            index = (Did % 100 + i) % 100;
+
+            if (doctors[index] == nullptr) {
+                return nullptr;
+            }
+
+            if (doctors[index]->id == Did) {
+                return doctors[index];
+            }
+        }
+
+        return nullptr;
+    }
+
+    // Find Room
+    Room* Findroom(int Rid) {
+
+        int index = Rid % 100;
+
+        for (int i = 0; i < 100; i++) {
+
+            index = (Rid % 100 + i) % 100;
+
+            if (rooms[index] == nullptr) {
+                return nullptr;
+            }
+
+            if (rooms[index]->roomID == Rid) {
+                return rooms[index];
+            }
+        }
+
+        return nullptr;
+    }
+
+    // Find Compatible Doctor
+    Doctor* FindCompatibleDoctor(string need) {
+
+        for (int i = 0; i < 100; i++) {
+
+            if (doctors[i] != nullptr) {
+
+                if (doctors[i]->specialization == need &&
+                    doctors[i]->availability == "Available") {
+
+                    return doctors[i];
+                }
+            }
+        }
+
+        return nullptr;
+    }
+
+    // Find Compatible Room
+    Room* FindCompatibleRoom(string need) {
+
+        for (int i = 0; i < 100; i++) {
+
+            if (rooms[i] != nullptr) {
+
+                if (rooms[i]->capabilities == need &&
+                    rooms[i]->availability == "Available") {
+
+                    return rooms[i];
+                }
+            }
+        }
+
+        return nullptr;
+    }
+
+    // Allocate Resource
+    void AllocateResource(Patient* p) {
+
+        if (p == nullptr || p->status != "Waiting") {
+            return;
+        }
+
+        Doctor* d1 = FindCompatibleDoctor(p->treatmentType);
+
+        Room* r1 = FindCompatibleRoom(p->treatmentType);
+
+        if (d1 != nullptr && r1 != nullptr) {
+
+            allocations.addAllocation(r1, d1, p);
+
+            d1->updateAvailability("Busy");
+
+            r1->updateRoomAvailability("Occupied");
+
+            p->updateStatus("In Treatment");
+
+            cout << "Resources allocated successfully!" << endl;
+        }
+        else {
+            cout << "Doctor or Room not available!" << endl;
+        }
+    }
+    void ReleaseAllocation(Patient* p) {
+
+    if (p == nullptr || p->status != "In Treatment") {
+        return;
+    }
+
+    Allocation* temp = allocations.head;
+    Allocation* prev = nullptr;
+
+    while (temp != nullptr) {
+
+        if (temp->patient->id == p->id) {
+            break;
+        }
+
+        prev = temp;
+        temp = temp->next;
+    }
+
+    if (temp == nullptr) {
+        cout << "No allocation found!" << endl;
+        return;
+    }
+
+    temp->doctor->updateAvailability("Available");
+
+    temp->room->updateRoomAvailability("Available");
+
+    p->updateStatus("Completed");
+
+    if (prev == nullptr) {
+        allocations.head = temp->next;
+    }
+    else {
+        prev->next = temp->next;
+    }
+
+    delete temp;
+
+    cout << "Allocation released successfully!" << endl;
+}
+};
+int main() {
+    // Write C++ code here
+
+    std::cout << "Try clicking the Run button.";
+    return 0;
+}
