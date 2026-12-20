@@ -320,6 +320,28 @@ struct heap {
             i++;
         }
     }
+      //Remove Patient ay any index
+       Patient* removeAt(int index){
+
+    if(index > size || index < 1){
+        cout << "Invalid index";
+        return nullptr;
+    }
+
+    Patient* p = arr[index];
+
+    arr[index] = arr[size];
+    arr[size] = nullptr;
+
+    size--;
+
+    if(index <= size){
+        restoreHeap(index);
+    }
+
+    return p;
+}
+    
 }; 
 
          //Doctor Class
@@ -695,6 +717,41 @@ struct ResourceManager {
         temp = temp->next;
     }
 }
+    //Allocate next Patient 
+bool AllocateNextPatient(heap& h){
+
+    int bestIndex = -1;
+
+    for(int i = 1; i <= h.size; i++){
+
+        Patient* p = h.arr[i];
+
+        Doctor* d = FindCompatibleDoctor(p->treatmentType);
+        Room* r = FindCompatibleRoom(p->treatmentType);
+
+        if(p->isWaiting() && d != nullptr && r != nullptr){
+
+            if(bestIndex == -1){
+                bestIndex = i;
+                continue;
+            }
+
+            if(h.hasHighPriority(h.arr[i], h.arr[bestIndex])){
+                bestIndex = i;
+            }
+        }
+    }
+
+    if(bestIndex != -1){
+
+        if(AllocateResource(h.arr[bestIndex])){
+            h.removeAt(bestIndex);
+            return true;
+        }
+    }
+
+    return false;
+}  
     
 };
 int main() {
