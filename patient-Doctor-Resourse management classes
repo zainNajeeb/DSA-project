@@ -1,0 +1,752 @@
+// Online C++ compiler (editor)
+// Write and run C++ online using this editor.
+
+#include <iostream>
+#include <string>
+#include <utility>
+using namespace std;
+
+struct Patient {
+    string name;
+    string id;
+    int arrivalTime;
+    int severity;
+    string treatmentType;
+    int waitingTime;
+    string status;
+    int priorityScore;
+
+    Patient(string name, string id, int arrivalTime,
+            int severity, string treatmentType,
+            int waitingTime, string status) {
+
+        this->name = name;
+        this->id = id;
+        this->arrivalTime = arrivalTime;
+        this->severity = severity;
+        this->treatmentType = treatmentType;
+        this->waitingTime = waitingTime;
+        this->status = status;
+
+        calculatePriority();
+    }
+
+    void calculatePriority() {
+        int agingBonus = waitingTime / 10;
+
+        if (agingBonus > 99) {
+            agingBonus = 99;
+        }
+
+        priorityScore = (severity * 100) - agingBonus;
+    }
+
+    void DisplayPatient() {
+        cout << "Patient Name: " << name << endl;
+        cout << "Patient ID: " << id << endl;
+        cout << "Arrival Time: " << arrivalTime << endl;
+        cout << "Severity: " << severity << endl;
+        cout << "Treatment Type: " << treatmentType << endl;
+        cout << "Waiting Time: " << waitingTime << " minutes" << endl;
+        cout << "Priority Score: " << priorityScore << endl;
+        cout << "Status: " << status << endl;
+    }
+
+    void updateSeverity(int newSeverity) {
+        if (newSeverity >= 1 && newSeverity <= 5) {
+            severity = newSeverity;
+            calculatePriority();
+        }
+        else {
+            cout << "Invalid severity!" << endl;
+        }
+    }
+
+    void updateStatus(string newStatus) {
+        status = newStatus;
+    }
+
+    void updateWaitingTime(int newWaitingTime) {
+        if (newWaitingTime >= 0) {
+            waitingTime = newWaitingTime;
+            calculatePriority();
+        }
+        else {
+            cout << "Invalid waiting time!" << endl;
+        }
+    }
+
+    void updateTreatmentType(string newTreatmentType) {
+        treatmentType = newTreatmentType;
+    }
+
+    bool isWaiting() {
+        return status == "Waiting";
+    }
+};
+
+struct Node {
+    Patient data;
+    Node* next;
+
+    Node(Patient data) : data(data) {
+        this->next = nullptr;
+    }
+};
+
+struct PatientList {
+    Node* head;
+
+    PatientList() {
+        head = nullptr;
+    }
+
+    Patient* addPatient(Patient p) {
+        if (searchPatient(p.id) != nullptr) {
+            cout << "Patient ID already exists!" << endl;
+            return nullptr;
+        }
+
+        Node* newNode = new Node(p);
+
+        if (head == nullptr) {
+            head = newNode;
+            return &newNode->data;
+        }
+
+        Node* temp = head;
+
+        while (temp->next != nullptr) {
+            temp = temp->next;
+        }
+
+        temp->next = newNode;
+
+        return &newNode->data;
+    }
+
+    Patient* searchPatient(string id) {
+        Node* temp = head;
+
+        while (temp != nullptr) {
+            if (temp->data.id == id) {
+                return &temp->data;
+            }
+
+            temp = temp->next;
+        }
+
+        return nullptr;
+    }
+
+    void displayPatients() {
+        if (head == nullptr) {
+            cout << "No patients registered!" << endl;
+            return;
+        }
+
+        Node* temp = head;
+
+        while (temp != nullptr) {
+            temp->data.DisplayPatient();
+            cout << "------------------------" << endl;
+            temp = temp->next;
+        }
+    }
+
+    ~PatientList() {
+        Node* temp = head;
+
+        while (temp != nullptr) {
+            Node* nextNode = temp->next;
+            delete temp;
+            temp = nextNode;
+        }
+    }
+};
+
+struct heap {
+    Patient* arr[100];
+    int size;
+
+    heap() {
+        size = 0;
+    }
+
+    bool hasHighPriority(Patient* p1, Patient* p2) {
+        if (p1->priorityScore != p2->priorityScore) {
+            return p1->priorityScore < p2->priorityScore;
+        }
+
+        return p1->arrivalTime < p2->arrivalTime;
+    }
+
+    void restoreHeap(int index) {
+
+        if (index > 1 &&
+            hasHighPriority(arr[index], arr[index / 2])) {
+
+            while (index > 1) {
+                int parent = index / 2;
+
+                if (hasHighPriority(arr[index], arr[parent])) {
+                    swap(arr[index], arr[parent]);
+                    index = parent;
+                }
+                else {
+                    break;
+                }
+            }
+        }
+        else {
+            while (index * 2 <= size) {
+                int left = index * 2;
+                int right = index * 2 + 1;
+                int smallest = index;
+
+                if (left <= size &&
+                    hasHighPriority(arr[left], arr[smallest])) {
+                    smallest = left;
+                }
+
+                if (right <= size &&
+                    hasHighPriority(arr[right], arr[smallest])) {
+                    smallest = right;
+                }
+
+                if (smallest != index) {
+                    swap(arr[index], arr[smallest]);
+                    index = smallest;
+                }
+                else {
+                    break;
+                }
+            }
+        }
+    }
+
+    void add(Patient* p) {
+        if (size >= 99) {
+            cout << "No space!" << endl;
+            return;
+        }
+
+        if (p == nullptr || !p->isWaiting()) {
+            cout << "Invalid patient!" << endl;
+            return;
+        }
+
+        size++;
+        arr[size] = p;
+
+        restoreHeap(size);
+    }
+
+    Patient* peek() {
+        if (size == 0) {
+            return nullptr;
+        }
+
+        return arr[1];
+    }
+
+    Patient* remove() {
+        if (size == 0) {
+            cout << "Heap is empty!" << endl;
+            return nullptr;
+        }
+
+        Patient* removedPatient = arr[1];
+
+        arr[1] = arr[size];
+        arr[size] = nullptr;
+        size--;
+
+        if (size > 0) {
+            restoreHeap(1);
+        }
+
+        return removedPatient;
+    }
+
+    void updatePatient(Patient* p, int newSeverity, int newWaitingTime) {
+
+        if (newSeverity != -1 &&
+            (newSeverity < 1 || newSeverity > 5)) {
+            cout << "Invalid severity!" << endl;
+            return;
+        }
+
+        if (newWaitingTime < -1) {
+            cout << "Invalid waiting time!" << endl;
+            return;
+        }
+
+        int index = 1;
+
+        while (index <= size && arr[index] != p) {
+            index++;
+        }
+
+        if (index > size) {
+            cout << "Patient not found in heap!" << endl;
+            return;
+        }
+
+        if (newSeverity != -1) {
+            p->severity = newSeverity;
+        }
+
+        if (newWaitingTime != -1) {
+            p->waitingTime = newWaitingTime;
+        }
+
+        p->calculatePriority();
+
+        restoreHeap(index);
+    }
+
+    void DisplayWaitingPatients() {
+        if (size == 0) {
+            cout << "No patient to display!" << endl;
+            return;
+        }
+
+        int i = 1;
+
+        while (i <= size) {
+            arr[i]->DisplayPatient();
+            cout << "------------------------" << endl;
+            i++;
+        }
+    }
+}; 
+
+         //Doctor Class
+struct Doctor {
+    int id;
+    string name;
+    string specialization;
+    string availability;
+
+    Doctor(int id, string name, string specialization,
+           string availability) {
+        this->id = id;
+        this->name = name;
+        this->specialization = specialization;
+        this->availability = availability;
+    }
+
+    void updateAvailability(string newAvailability) {
+        availability = newAvailability;
+    }
+
+    void displayDoctor() {
+        cout << "Doctor ID: " << id << endl;
+        cout << "Name: " << name << endl;
+        cout << "Specialization: " << specialization << endl;
+        cout << "Availability: " << availability << endl;
+    }
+};
+
+
+struct Room {
+    int roomID;
+    string roomType;
+    string capabilities;
+    string availability;
+
+    Room(int Id, string Type, string capability,
+         string availability) {
+        roomID = Id;
+        roomType = Type;
+        capabilities = capability;
+        this->availability = availability;
+    }
+
+    void updateRoomAvailability(string newAvailability) {
+        availability = newAvailability;
+    }
+
+    void displayRoom() {
+        cout << "Room ID: " << roomID << endl;
+        cout << "Room Type: " << roomType << endl;
+        cout << "Capabilities: " << capabilities << endl;
+        cout << "Availability: " << availability << endl;
+    }
+};
+
+
+struct Allocation {
+    Room* room;
+    Doctor* doctor;
+    Patient* patient;
+    Allocation* next;
+
+    Allocation(Room* r1, Doctor* d1, Patient* p1) {
+        room = r1;
+        doctor = d1;
+        patient = p1;
+        next = nullptr;
+    }
+};
+
+
+struct AllocationList {
+    Allocation* head;
+
+    AllocationList() {
+        head = nullptr;
+    }
+
+    void addAllocation(Room* r1, Doctor* d1, Patient* p1) {
+
+        Allocation* newNode = new Allocation(r1, d1, p1);
+
+        if (head == nullptr) {
+            head = newNode;
+            return;
+        }
+
+        Allocation* temp = head;
+
+        while (temp->next != nullptr) {
+            temp = temp->next;
+        }
+
+        temp->next = newNode;
+    }
+};
+
+
+struct ResourceManager {
+
+    Doctor* doctors[100];
+    Room* rooms[100];
+    AllocationList allocations;
+
+    ResourceManager() {
+        for (int i = 0; i < 100; i++) {
+            doctors[i] = nullptr;
+            rooms[i] = nullptr;
+        }
+    }
+
+    // Add Doctor
+    void addDoctor(Doctor d) {
+
+        int index = d.id % 100;
+
+        for (int i = 0; i < 100; i++) {
+
+            int newIndex = (index + i) % 100;
+
+            if (doctors[newIndex] != nullptr &&
+                doctors[newIndex]->id == d.id) {
+
+                cout << "Doctor already exists!" << endl;
+                return;
+            }
+
+            if (doctors[newIndex] == nullptr) {
+
+                doctors[newIndex] = new Doctor(d);
+                cout << "Doctor added successfully!" << endl;
+                return;
+            }
+        }
+
+        cout << "No vacancy for doctor!" << endl;
+    }
+
+    // Add Room
+    void addRoom(Room r) {
+
+        int index = r.roomID % 100;
+
+        for (int i = 0; i < 100; i++) {
+
+            int newIndex = (index + i) % 100;
+
+            if (rooms[newIndex] != nullptr &&
+                rooms[newIndex]->roomID == r.roomID) {
+
+                cout << "Room already exists!" << endl;
+                return;
+            }
+
+            if (rooms[newIndex] == nullptr) {
+
+                rooms[newIndex] = new Room(r);
+                cout << "Room added successfully!" << endl;
+                return;
+            }
+        }
+
+        cout << "No vacancy for room!" << endl;
+    }
+
+    // Find Doctor
+    Doctor* FindDoctor(int Did) {
+
+        int index = Did % 100;
+
+        for (int i = 0; i < 100; i++) {
+
+            index = (Did%100 + i) % 100;
+
+            if (doctors[index] == nullptr) {
+                return nullptr;
+            }
+
+            if (doctors[index]->id == Did) {
+                return doctors[index];
+            }
+        }
+
+        return nullptr;
+    }
+
+    // Find Room
+    Room* Findroom(int Rid) {
+
+        int index = Rid % 100;
+
+        for (int i = 0; i < 100; i++) {
+
+            index = (Rid %100 + i) % 100;
+
+            if (rooms[index] == nullptr) {
+                return nullptr;
+            }
+
+            if (rooms[index]->roomID == Rid) {
+                return rooms[index];
+            }
+        }
+
+        return nullptr;
+    }
+
+    // Find Compatible Doctor
+    Doctor* FindCompatibleDoctor(string need) {
+
+        for (int i = 0; i < 100; i++) {
+
+            if (doctors[i] != nullptr) {
+
+                if (doctors[i]->specialization == need &&
+                    doctors[i]->availability == "Available") {
+
+                    return doctors[i];
+                }
+            }
+        }
+
+        return nullptr;
+    }
+
+    // Find Compatible Room
+    Room* FindCompatibleRoom(string need) {
+
+        for (int i = 0; i < 100; i++) {
+
+            if (rooms[i] != nullptr) {
+
+                if (rooms[i]->capabilities == need &&
+                    rooms[i]->availability == "Available") {
+
+                    return rooms[i];
+                }
+            }
+        }
+
+        return nullptr;
+    }
+
+    // Allocate Resource
+    bool AllocateResource(Patient* p) {
+
+        if (p == nullptr || p->status != "Waiting") {
+            return false;
+        }
+
+        Doctor* d1 = FindCompatibleDoctor(p->treatmentType);
+
+        Room* r1 = FindCompatibleRoom(p->treatmentType);
+
+        if (d1 != nullptr && r1 != nullptr) {
+
+            allocations.addAllocation(r1, d1, p);
+
+            d1->updateAvailability("Busy");
+
+            r1->updateRoomAvailability("Occupied");
+
+            p->updateStatus("In Treatment");
+
+            cout << "Resources allocated successfully!" << endl;
+            return true;
+        }
+        else {
+            cout << "Doctor or Room not available!" << endl;
+            return false;
+        }
+        return false;
+    }
+    
+    //Release Allocation
+    void ReleaseAllocation(Patient* p) {
+
+    if (p == nullptr || p->status != "In Treatment") {
+        return;
+    }
+
+    Allocation* temp = allocations.head;
+    Allocation* prev = nullptr;
+
+    while (temp != nullptr) {
+
+        if (temp->patient->id == p->id) {
+            break;
+        }
+
+        prev = temp;
+        temp = temp->next;
+    }
+
+    if (temp == nullptr) {
+        cout << "No allocation found!" << endl;
+        return;
+    }
+
+    temp->doctor->updateAvailability("Available");
+
+    temp->room->updateRoomAvailability("Available");
+
+    temp->patient->updateStatus("Completed");
+
+    if (prev == nullptr) {
+        allocations.head = temp->next;
+    }
+    else {
+        prev->next = temp->next;
+    }
+
+    delete temp;
+
+    cout << "Allocation released successfully!" << endl;
+}
+     //Display Doctors
+    void DisplayDoctors() {
+
+    cout << "\n--- All Doctors ---" << endl;
+
+    for (int i = 0; i < 100; i++) {
+
+        if (doctors[i] != nullptr) {
+
+            doctors[i]->displayDoctor();
+
+            cout << "--------------------" << endl;
+        }
+    }
+}
+
+    //Dsiplay Rooms 
+    void DisplayRooms() {
+
+    cout << "\n--- All Rooms ---" << endl;
+
+    for (int i = 0; i < 100; i++) {
+
+        if (rooms[i] != nullptr) {
+
+            rooms[i]->displayRoom();
+
+            cout << "--------------------" << endl;
+        }
+    }
+}
+    //Display Allocations
+    void DisplayAllocations() {
+
+    if (allocations.head == nullptr) {
+        cout << "No active allocations!" << endl;
+        return;
+    }
+
+    Allocation* temp = allocations.head;
+
+    cout << "\n--- Active Allocations ---" << endl;
+
+    while (temp != nullptr) {
+
+        cout << "Patient ID: " << temp->patient->id << endl;
+        cout << "Patient Name: " << temp->patient->name << endl;
+        cout << "Doctor ID: " << temp->doctor->id << endl;
+        cout << "Doctor Name: " << temp->doctor->name << endl;
+        cout << "Room ID: " << temp->room->roomID << endl;
+        cout << "Room Type: " << temp->room->roomType << endl;
+        cout << "Status: " << temp->patient->status << endl;
+
+        cout << "--------------------" << endl;
+
+        temp = temp->next;
+    }
+}
+    
+};
+int main() {
+
+    PatientList list;
+    heap h;
+
+    Patient p1("Ali", "P101", 0, 3, "General", 10, "Waiting");
+    Patient p2("Ahmed", "P102", 5, 1, "Cardiology", 5, "Waiting");
+    Patient p3("Sara", "P103", 8, 4, "General", 7, "Waiting");
+    Patient p4("Usman", "P104", 12, 2, "Neurology", 3, "Waiting");
+    Patient p5("Ayesha", "P105", 15, 5, "General", 0, "Waiting");
+
+    Patient* ptr1 = list.addPatient(p1);
+    Patient* ptr2 = list.addPatient(p2);
+    Patient* ptr3 = list.addPatient(p3);
+    Patient* ptr4 = list.addPatient(p4);
+    Patient* ptr5 = list.addPatient(p5);
+
+    h.add(ptr1);
+    h.add(ptr2);
+    h.add(ptr3);
+    h.add(ptr4);
+    h.add(ptr5);
+
+    ResourceManager m1;
+
+    Doctor d1(101, "Dr. Ali", "General", "Available");
+    Doctor d2(102, "Dr. Ahmed", "Cardiology", "Available");
+    Doctor d3(103, "Dr. Usman", "Neurology", "Available");
+
+    Room r1(201, "General Room", "General", "Available");
+    Room r2(202, "Cardiology Room", "Cardiology", "Available");
+    Room r3(203, "Neurology Room", "Neurology", "Available");
+
+    m1.addDoctor(d1);
+    m1.addDoctor(d2);
+    m1.addDoctor(d3);
+
+    m1.addRoom(r1);
+    m1.addRoom(r2);
+    m1.addRoom(r3);
+
+    bool found = m1.AllocateResource(h.peek());
+
+    if (found) {
+        h.remove();
+    }
+
+    m1.DisplayAllocations();
+    m1.DisplayDoctors();
+    m1.DisplayRooms();
+
+    return 0;
+}
